@@ -1,5 +1,5 @@
 //! 主面板：點選單列圖示時貼著圖示下方彈出；失焦、Esc 或再點一次圖示收起。
-//! 面板只建立一次，大小固定、不記位置。
+//! 面板只建立一次，不記位置；高度固定，寬度依總覽的排列方式。
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
@@ -15,12 +15,16 @@ use slint::winit_030::winit::event::{ElementState, WindowEvent};
 use slint::winit_030::winit::keyboard::{KeyCode, PhysicalKey};
 use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use slint::winit_030::{EventResult, WinitWindowAccessor};
-use slint::{CloseRequestResponse, ComponentHandle, ModelRc, VecModel};
+use slint::{CloseRequestResponse, ComponentHandle, LogicalSize, Model, ModelRc, VecModel};
 
 use super::tray::StatusItem;
 use crate::config::WindowGeometry;
+use crate::platform::columns_width;
 use crate::{CardData, MainWindow};
 
+/// 清單排列時的面板大小（需與 main_window.slint 的 preferred 尺寸一致）
+const WIDTH: f32 = 420.0;
+const HEIGHT: f32 = 560.0;
 /// 面板與圖示的距離、與螢幕左右邊緣的最小距離
 const GAP: f64 = 4.0;
 const MARGIN: f64 = 8.0;
@@ -81,6 +85,7 @@ pub fn after_show<T: ComponentHandle + 'static>(component: &T) {
 }
 
 pub struct MainWindowHost {
+    me: Weak<Self>,
     window: MainWindow,
     cards: Rc<VecModel<CardData>>,
     item: RefCell<Weak<StatusItem>>,
@@ -143,6 +148,7 @@ impl MainWindowHost {
                 EventResult::Propagate
             });
             Self {
+                me: weak.clone(),
                 window,
                 cards,
                 item: RefCell::default(),
@@ -178,9 +184,33 @@ impl MainWindowHost {
         }
     }
 
-    /// 面板固定為清單排列
-    pub fn set_columns(&self, _columns: bool) {
-        self.window.set_columns(false);
+    /// 切換總覽的排列方式並調整面板寬度：並排時加寬到每張卡片一欄（不超出螢幕），
+    /// 切回清單時還原
+    pub fn set_columns(&self, columns: bool) {
+        self.window.set_columns(columns);
+        // 由面板上的按鈕觸發：不在事件處理當中改變視窗
+        let me = self.me.clone();
+        slint::Timer::single_shot(Duration::ZERO, move || {
+            if let Some(host) = me.upgrade()
+                && host.window.window().is_visible()
+            {
+                host.fit();
+                host.reposition();
+            }
+        });
+    }
+
+    /// 依總覽的排列方式設定面板大小
+    fn fit(&self) {
+        let screen = self.item.borrow().upgrade().and_then(|i| i.anchor()).map(|(_, s)| s);
+        let width = match screen {
+            Some(screen) if self.window.get_columns() => {
+                let available = (screen.size.width - 2.0 * MARGIN) as f32;
+                columns_width(self.cards.row_count()).min(available).max(WIDTH)
+            }
+            _ => WIDTH,
+        };
+        self.window.window().set_size(LogicalSize::new(width, HEIGHT));
     }
 
     /// 點圖示切換（macOS 26 以前）
@@ -195,7 +225,7 @@ impl MainWindowHost {
 
     pub(super) fn show(&self) {
         let was_visible = self.window.window().is_visible();
-        self.window.set_columns(false);
+        self.fit();
         if let Err(e) = self.window.show() {
             log!("[面板] 顯示失敗：{e}");
             return;

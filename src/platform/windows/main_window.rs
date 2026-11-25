@@ -18,6 +18,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, SetForegroundWindow}
 
 use super::tray_icon;
 use crate::config::WindowGeometry;
+use crate::platform::columns_width;
 use crate::{CardData, MainWindow};
 
 /// 第一次開啟時的視窗大小（邏輯像素，需與 main_window.slint 的 preferred 尺寸一致）
@@ -25,12 +26,6 @@ const INITIAL_W: f32 = 460.0;
 const INITIAL_H: f32 = 640.0;
 /// 視窗左右邊框合計的寬度（邏輯像素，約略值）
 const FRAME_W: f32 = 16.0;
-/// 總覽並排時，視窗加寬到每欄這麼寬（邏輯像素；需大於 main_window.slint 的 column-min-width）
-const COLUMN_W: f32 = 340.0;
-/// 總覽左右內距與欄距（需與 main_window.slint 一致），以及捲軸預留的寬度
-const OVERVIEW_PADDING: f32 = 14.0;
-const COLUMN_GAP: f32 = 12.0;
-const SCROLLBAR_W: f32 = 16.0;
 /// 點托盤會讓視窗先失焦；這段時間內失焦的視窗，仍視為點擊當下在最前面
 const FOCUS_GRACE: Duration = Duration::from_millis(400);
 /// 視窗顯示後延遲這麼久再搶前景（視窗要到下一輪事件迴圈才真正出現）
@@ -211,9 +206,7 @@ impl MainWindowHost {
         };
         let width = if columns {
             self.list_width.set(Some(size.width));
-            let n = self.cards.row_count().max(1) as f32;
-            let logical = 2.0 * OVERVIEW_PADDING + n * COLUMN_W + (n - 1.0) * COLUMN_GAP + SCROLLBAR_W;
-            (logical * scale) as u32
+            (columns_width(self.cards.row_count()) * scale) as u32
         } else {
             self.list_width.take().unwrap_or((INITIAL_W * scale) as u32)
         };

@@ -18,6 +18,19 @@ pub struct TrayActions {
     pub quit: Box<dyn Fn()>,
 }
 
+/// 總覽並排時，視窗加寬到每欄這麼寬（邏輯像素；需大於 main_window.slint 的 column-min-width）
+const COLUMN_W: f32 = 340.0;
+/// 總覽左右內距與欄距（需與 main_window.slint 一致），以及捲軸預留的寬度
+const OVERVIEW_PADDING: f32 = 14.0;
+const COLUMN_GAP: f32 = 12.0;
+const SCROLLBAR_W: f32 = 16.0;
+
+/// 總覽並排 `columns` 欄所需的視窗寬度（邏輯像素）
+fn columns_width(columns: usize) -> f32 {
+    let n = columns.max(1) as f32;
+    2.0 * OVERVIEW_PADDING + n * COLUMN_W + (n - 1.0) * COLUMN_GAP + SCROLLBAR_W
+}
+
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(windows)]
