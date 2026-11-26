@@ -33,6 +33,8 @@ const CORNER_RADIUS: f64 = 12.0;
 const REOPEN_GUARD: Duration = Duration::from_millis(300);
 /// 視窗要到下一輪事件迴圈才真正出現
 const FOCUS_DELAY: Duration = Duration::from_millis(30);
+/// 面板開著時，至少每隔這麼久直接要求 winit 重繪一次（見 `MainWindowHost::redraw_guard`）
+const REDRAW_GUARD: Duration = Duration::from_millis(250);
 
 fn ns_window(window: &slint::Window) -> Option<Retained<NSWindow>> {
     window
@@ -91,6 +93,11 @@ pub struct MainWindowHost {
     item: RefCell<Weak<StatusItem>>,
     hidden_at: Cell<Option<Instant>>,
     on_shown: Box<dyn Fn()>,
+    /// 面板開著時定期補一次重繪。Slint 1.18.1 在 macOS 以 NSView 的 CADisplayLink 驅動重繪，
+    /// 且已有待處理的重繪時不再要求新的：面板轉圈時收起又立刻打開（再點一次圖示），
+    /// display link 沒有恢復時，待處理的重繪永遠不會完成，畫面就停住、點了也不更新。
+    /// winit 的重繪事件不經過 display link，Slint 收到後會畫一次並清除待處理的狀態。
+    redraw_guard: slint::Timer,
 }
 
 impl MainWindowHost {
@@ -154,6 +161,7 @@ impl MainWindowHost {
                 item: RefCell::default(),
                 hidden_at: Cell::default(),
                 on_shown: Box::new(on_shown),
+                redraw_guard: slint::Timer::default(),
             }
         }))
     }
@@ -238,9 +246,22 @@ impl MainWindowHost {
             }
             None => log!("[面板] 取不到 NSWindow"),
         }
+        self.request_winit_redraw();
+        let me = self.me.clone();
+        self.redraw_guard
+            .start(slint::TimerMode::Repeated, REDRAW_GUARD, move || {
+                if let Some(host) = me.upgrade() {
+                    host.request_winit_redraw();
+                }
+            });
         if !was_visible {
             (self.on_shown)();
         }
+    }
+
+    /// 繞過 Slint 的 display link，直接請 winit 送出重繪事件
+    fn request_winit_redraw(&self) {
+        self.window.window().with_winit_window(|w| w.request_redraw());
     }
 
     pub(super) fn hide(&self) {
@@ -248,6 +269,7 @@ impl MainWindowHost {
             return;
         }
         self.hidden_at.set(Some(Instant::now()));
+        self.redraw_guard.stop();
         let _ = self.window.hide();
         let item = self.item.borrow().upgrade();
         if let Some(item) = item {
