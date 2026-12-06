@@ -35,6 +35,7 @@ Windows 系統匣與 macOS 選單列的 AI 訂閱用量小工具。不用開網�
 - **進度刻度**：進度條上的白色刻度標出「依時間比例此刻應該剩多少」，下方寫「比預期少用 32% · 可撐到重置」或「約 1 天 4 小時後用完」。
 - **設定**：開機自啟、顯示剩餘或已使用、各服務的啟用開關與排序、OpenRouter API key、額度通知。
 - **通知**：任一額度已用超過 80% 與 95% 時各發一則 Windows 通知，重置後才會再通知。
+- **自動更新**：啟動後與每日背景檢查 GitHub Releases 是否有新版本；有新版時主視窗頂部會出現提示列（「設定 → 關於」也可手動檢查），點擊「立即更新」會自動驗證 SHA256 並替換重啟。
 
 刷新頻率：背景每 10 分鐘；打開視窗時資料超過 5 分鐘會自動刷新，也可以手動刷新。Claude 的用量端點限流以帳號計，Mac 上的 CodexBar 或 Claude Code 的 `/usage` 也會算進去，不宜更頻繁。
 
@@ -45,7 +46,7 @@ Windows 系統匣與 macOS 選單列的 AI 訂閱用量小工具。不用開網�
 1. 到 [Releases](https://github.com/RayLiu1999/AIBar/releases/latest) 下載 `AIBar-<版本>-windows-x64.exe`（或內含 README、LICENSE 的 zip）。
 2. 放到固定位置，例如 `%LOCALAPPDATA%\Programs\AIBar\`，然後直接執行，不需要安裝任何 runtime（支援 Windows 10／11 x64）。
 3. 第一次執行時 Windows SmartScreen 可能顯示「Windows 已保護您的電腦」，因為 exe 沒有程式碼簽章；按「其他資訊」→「仍要執行」即可。
-4. 在設定中打開「開機時自動啟動」即可常駐。開機自啟記的是 exe 的路徑，所以之後別再搬動它；更新時直接用新版覆蓋同一個檔案（先從托盤右鍵「結束」）。
+4. 在設定中打開「開機時自動啟動」即可常駐。開機自啟記的是 exe 的路徑，所以之後別再搬動它；之後有新版本時可在程式內直接點「立即更新」，或先從托盤右鍵「結束」再手動覆蓋同一個檔案。
 
 可用 Release 附的 `SHA256SUMS.txt` 核對下載的檔案。
 
@@ -67,7 +68,7 @@ Windows 系統匣與 macOS 選單列的 AI 訂閱用量小工具。不用開網�
 
 ## macOS 版
 
-支援 macOS 13 以上、Apple Silicon，目前需自行建置。
+支援 macOS 13 以上、Apple Silicon，可直接到 [Releases](https://github.com/RayLiu1999/AIBar/releases/latest) 下載 `AIBar-<版本>-macos-arm64.zip`（ad-hoc 簽章，解壓後將 `AIBar.app` 放入 `~/Applications` 或 `/Applications`），或自行建置。從 `AIBar.app` 執行時亦支援程式內一鍵更新。
 
 - 選單列圖示旁直接顯示「還剩幾 %」；點圖示彈出面板，點外面、按 Esc 或再點一次圖示收起。面板右上角有刷新、設定與結束。
 - Claude 的憑證在 Keychain，以系統的 `security` 指令唯讀取得。若跳出授權視窗而你按了拒絕，AIBar 不會自動再問，按「立即刷新」才會重試。
@@ -97,7 +98,7 @@ just install-macos   # 打包並安裝到 ~/Applications
   | `notified.json` | 已發過的通知，避免重複 |
   | `aibar.log` | 日誌（只記狀態碼與耗時，不記 token 或回應內容），超過 1 MB 自動輪替 |
 
-- 網路請求只連向各服務的官方網域；Antigravity 只連本機 `127.0.0.1`。沒有任何分析或回報。
+- 網路請求只連向各服務的官方網域與 GitHub Releases（檢查更新）；Antigravity 只連本機 `127.0.0.1`。沒有任何分析或回報。
 
 ## 疑難排解
 

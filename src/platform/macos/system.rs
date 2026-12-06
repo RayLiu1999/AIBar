@@ -4,8 +4,12 @@ use std::fs::{File, Permissions, TryLockError};
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::process::{Command, Stdio};
+use std::sync::Mutex;
 
 use super::app_dir;
+
+/// 持有單一執行個體的檔案鎖；更新重啟前主動釋放，讓新行程立即接手
+static SINGLE_INSTANCE_LOCK: Mutex<Option<File>> = Mutex::new(None);
 
 /// 建立 AIBar 的資料夾，只有目前使用者可以存取
 pub fn prepare() {
@@ -18,14 +22,15 @@ pub fn prepare() {
 }
 
 /// 取得單一執行個體鎖（檔案鎖）。已有另一份 AIBar 持有時回傳 false。
-/// 鎖在程式結束時由系統釋放。
+/// 鎖在程式結束（或呼叫 `release_single_instance`）時釋放。
 pub fn acquire_single_instance() -> bool {
     let Some(dir) = app_dir() else { return true };
     match File::create(dir.join("aibar.lock")) {
         Ok(file) => match file.try_lock() {
             Ok(()) => {
-                // 刻意不關閉：持有到程式結束
-                std::mem::forget(file);
+                if let Ok(mut guard) = SINGLE_INSTANCE_LOCK.lock() {
+                    *guard = Some(file);
+                }
                 true
             }
             Err(TryLockError::WouldBlock) => false,
@@ -33,6 +38,13 @@ pub fn acquire_single_instance() -> bool {
             Err(TryLockError::Error(_)) => true,
         },
         Err(_) => true,
+    }
+}
+
+/// 主動釋放單一執行個體鎖（僅供自我更新啟動新行程前呼叫）
+pub fn release_single_instance() {
+    if let Ok(mut guard) = SINGLE_INSTANCE_LOCK.lock() {
+        *guard = None;
     }
 }
 

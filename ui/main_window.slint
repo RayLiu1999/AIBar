@@ -746,6 +746,14 @@ export component MainWindow inherits Window {
     callback open-settings();
     callback quit-requested();
 
+    // 應用程式自動更新橫幅（update-text 為空時不顯示）
+    in property <string> update-text;
+    in property <string> update-action;
+    in property <bool> update-busy;
+    in property <bool> update-error;
+    callback update-clicked();
+    callback update-dismissed();
+
     // macOS：貼著選單列圖示的無邊框面板
     in property <bool> popover;
 
@@ -883,6 +891,91 @@ export component MainWindow inherits Window {
                             commands: "M 8 1.5 L 8 7.5 M 4.6 3.6 A 5.6 5.6 0 1 0 11.4 3.6";
                             clicked => {
                                 root.quit-requested();
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    y: parent.height - 1px;
+                    height: 1px;
+                    background: Theme.divider;
+                }
+            }
+
+            // 發現新版本時的更新提示橫幅
+            if root.update-text != "": Rectangle {
+                background: root.update-error ? Theme.warn-bg : Theme.card-bg;
+
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 10px;
+                    padding-top: 8px;
+                    padding-bottom: 8px;
+                    spacing: 8px;
+
+                    Text {
+                        text: root.update-text;
+                        font-size: 12px;
+                        color: root.update-error ? Theme.warn-text : Theme.text;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+
+                    if root.update-action != "": VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 0;
+                        Rectangle {
+                            border-radius: 5px;
+                            background: root.update-busy ? Theme.chip-bg : update-ta.has-hover ? Theme.hover : Theme.chip-bg;
+                            border-width: 1px;
+                            border-color: Theme.card-border;
+
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                padding-top: 4px;
+                                padding-bottom: 4px;
+                                Text {
+                                    text: root.update-action;
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                    color: root.update-busy ? Theme.subtext : Theme.text;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            update-ta := TouchArea {
+                                enabled: !root.update-busy;
+                                mouse-cursor: root.update-busy ? default : pointer;
+                                clicked => {
+                                    root.update-clicked();
+                                }
+                            }
+                        }
+                    }
+
+                    if !root.update-busy: VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 0;
+                        Rectangle {
+                            width: 24px;
+                            height: 24px;
+                            border-radius: 5px;
+                            background: dismiss-ta.has-hover ? Theme.hover : transparent;
+                            Text {
+                                text: "×";
+                                font-size: 15px;
+                                color: Theme.subtext;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            dismiss-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.update-dismissed();
+                                }
                             }
                         }
                     }

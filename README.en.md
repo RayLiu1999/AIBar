@@ -35,6 +35,7 @@ Any service whose CLI you have logged in to is enabled automatically on first la
 - **Pace marker**: the white tick on a progress bar marks how much should be left at this point in the window. The line below says, for example, "32% under pace · lasts until reset" or "runs out in about 1 day 4 hours".
 - **Settings**: start with Windows, show remaining or used, enable and order services, OpenRouter API key, quota notifications.
 - **Notifications**: a Windows notification when any quota passes 80% and 95% used, once each until it resets.
+- **Auto-update**: checks GitHub Releases on startup and daily in the background. When a new version is available, a banner appears at the top of the main window (you can also check manually in Settings → About); clicking Update verifies SHA256 and restarts into the new version.
 
 Refresh rate: every 10 minutes in the background; opening the window refreshes data older than 5 minutes, and you can refresh manually. Claude's usage endpoint is rate-limited per account (CodexBar on a Mac or Claude Code's `/usage` count too), so it should not be polled more often.
 
@@ -47,7 +48,7 @@ Refresh rate: every 10 minutes in the background; opening the window refreshes d
 1. Download `AIBar-<version>-windows-x64.exe` (or the zip with README and LICENSE) from [Releases](https://github.com/RayLiu1999/AIBar/releases/latest).
 2. Put it somewhere permanent, for example `%LOCALAPPDATA%\Programs\AIBar\`, and run it. No runtime to install (Windows 10/11 x64).
 3. On first launch Windows SmartScreen may say "Windows protected your PC" because the exe is not code-signed; click "More info" → "Run anyway".
-4. Turn on "Start with Windows" in Settings to keep it running. Autostart remembers the exe path, so don't move it afterwards; to update, quit from the tray menu and overwrite the same file with the new version.
+4. Turn on "Start with Windows" in Settings to keep it running. Autostart remembers the exe path, so don't move it afterwards; future updates can be installed directly from the in-app Update button (or by quitting from the tray menu and overwriting the same file).
 
 You can verify downloads with the `SHA256SUMS.txt` attached to each release.
 
@@ -69,7 +70,7 @@ You can verify downloads with the `SHA256SUMS.txt` attached to each release.
 
 ## macOS
 
-Requires macOS 13 or later on Apple Silicon. For now you need to build it yourself.
+Requires macOS 13 or later on Apple Silicon. Download `AIBar-<version>-macos-arm64.zip` from [Releases](https://github.com/RayLiu1999/AIBar/releases/latest) (ad-hoc signed; unzip and move `AIBar.app` to `~/Applications` or `/Applications`), or build from source. Running from `AIBar.app` also supports one-click in-app updates.
 
 - The menu bar shows the remaining percentage next to the icon. Click it to open the panel; click elsewhere, press Esc or click the icon again to close it. Refresh, Settings and Quit are at the top right of the panel.
 - Claude's credentials live in the Keychain and are read, never modified, through the system `security` tool. If macOS asks for permission and you deny it, AIBar won't ask again by itself; use Refresh now to retry.
@@ -99,7 +100,7 @@ If you have a signing identity, set `AIBAR_SIGN_IDENTITY` (for example `"Apple D
   | `notified.json` | Notifications already sent, to avoid repeats |
   | `aibar.log` | Log (status codes and timings only, never tokens or response bodies), rotated at 1 MB |
 
-- Network requests go only to each service's official domain; Antigravity is reached on `127.0.0.1` only. No analytics or telemetry.
+- Network requests go only to each service's official domain and GitHub Releases (for update checks); Antigravity is reached on `127.0.0.1` only. No analytics or telemetry.
 
 ## Troubleshooting
 

@@ -1,6 +1,9 @@
 //! 系統功能：單一執行個體、複製到剪貼簿、以預設瀏覽器開啟網址。
 
-use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, GlobalFree, HANDLE, HGLOBAL};
+use std::ffi::c_void;
+use std::sync::Mutex;
+
+use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, GlobalFree, HANDLE, HGLOBAL};
 use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
 use windows::Win32::System::Ole::CF_UNICODETEXT;
@@ -9,17 +12,38 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, w};
 
+/// 持有單一執行個體的 Mutex handle；更新重啟前主動關閉，讓新行程立即接手
+static SINGLE_INSTANCE_HANDLE: Mutex<Option<usize>> = Mutex::new(None);
+
 /// 啟動時的準備（Windows 不需要）
 pub fn prepare() {}
 
 /// 取得單一執行個體鎖（具名 Mutex，範圍為目前登入工作階段）。
-/// 已有另一份 AIBar 持有時回傳 false。鎖在程式結束時由系統釋放。
+/// 已有另一份 AIBar 持有時回傳 false。鎖在程式結束（或呼叫 `release_single_instance`）時釋放。
 pub fn acquire_single_instance() -> bool {
     match unsafe { CreateMutexW(None, false, w!("Local\\AIBar.SingleInstance")) } {
-        // 刻意不關閉 handle：持有到程式結束
-        Ok(_handle) => (unsafe { GetLastError() }) != ERROR_ALREADY_EXISTS,
+        Ok(handle) => {
+            if (unsafe { GetLastError() }) == ERROR_ALREADY_EXISTS {
+                let _ = unsafe { CloseHandle(handle) };
+                false
+            } else {
+                if let Ok(mut guard) = SINGLE_INSTANCE_HANDLE.lock() {
+                    *guard = Some(handle.0 as usize);
+                }
+                true
+            }
+        }
         // 建立失敗時不擋住啟動
         Err(_) => true,
+    }
+}
+
+/// 主動釋放單一執行個體鎖（僅供自我更新啟動新行程前呼叫）
+pub fn release_single_instance() {
+    if let Ok(mut guard) = SINGLE_INSTANCE_HANDLE.lock()
+        && let Some(raw) = guard.take()
+    {
+        let _ = unsafe { CloseHandle(HANDLE(raw as *mut c_void)) };
     }
 }
 

@@ -17,9 +17,10 @@ mod providers;
 mod scheduler;
 mod secret;
 mod snapshot_store;
+mod updater;
 mod view;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 use std::sync::atomic::Ordering;
 use std::time::{Duration, SystemTime};
@@ -30,6 +31,7 @@ use config::{Config, OverviewLayout};
 use model::{FetchFailure, GroupSpec, ProviderStatus};
 use platform::{MainWindowHost, TrayActions, TrayHost};
 use scheduler::Scheduler;
+use updater::{UpdateState, Updater};
 use view::DisplayMode;
 
 slint::include_modules!();
@@ -53,6 +55,10 @@ struct App {
     notifier: RefCell<notify::Notifier>,
     /// 設定視窗目前顯示的 Provider 與憑證組，用來判斷是否需要重建
     settings_rows: RefCell<Vec<(ProviderSetting, Vec<GroupSetting>)>>,
+    updater: Updater,
+    update_state: RefCell<UpdateState>,
+    /// 使用者在主視窗按 × 暫時關閉橫幅；偵測到下一個新版本時重設
+    update_dismissed: Cell<bool>,
 }
 
 thread_local! {
@@ -99,6 +105,139 @@ impl App {
         self.render();
         self.render_settings();
         self.check_notifications();
+    }
+
+    fn set_update_state(&self, state: UpdateState) {
+        // 偵測到不同版本的新更新時重新顯示橫幅
+        let prev_ver = match &*self.update_state.borrow() {
+            UpdateState::Available(r) | UpdateState::Error { available: Some(r), .. } => Some(r.version.clone()),
+            _ => None,
+        };
+        if let UpdateState::Available(r) = &state
+            && prev_ver.as_deref() != Some(r.version.as_str())
+        {
+            self.update_dismissed.set(false);
+        }
+        *self.update_state.borrow_mut() = state;
+        self.render_update();
+    }
+
+    /// 依更新狀態同步主視窗橫幅與設定「關於」頁面
+    fn render_update(&self) {
+        let state = self.update_state.borrow().clone();
+        let dismissed = self.update_dismissed.get();
+
+        // 主視窗橫幅（僅在發現新版本、更新中、或更新失敗時顯示）
+        let ui = self.window.ui();
+        let (banner_text, banner_action, banner_busy, banner_error) = match &state {
+            UpdateState::Available(info) if !dismissed => {
+                let action = if info.can_install() {
+                    "立即更新"
+                } else {
+                    "前往下載"
+                };
+                (format!("有新版本 v{}", info.version), action, false, false)
+            }
+            UpdateState::Installing { version } => (format!("正在更新至 v{version}…"), "", true, false),
+            UpdateState::Error {
+                message,
+                available: Some(info),
+            } if !dismissed => {
+                let action = if info.can_install() { "重試" } else { "前往下載" };
+                (format!("更新失敗：{message}"), action, false, true)
+            }
+            _ => (String::new(), "", false, false),
+        };
+        ui.set_update_text(banner_text.into());
+        ui.set_update_action(banner_action.into());
+        ui.set_update_busy(banner_busy);
+        ui.set_update_error(banner_error);
+
+        // 設定視窗「關於」頁面
+        if let Some(w) = self.settings.borrow().as_ref() {
+            let (status, action, busy, has_new, has_release) = match &state {
+                UpdateState::Idle => (String::new(), "檢查更新", false, false, false),
+                UpdateState::Checking => ("正在檢查更新…".into(), "檢查中…", true, false, false),
+                UpdateState::UpToDate => (
+                    format!("目前 v{} 已是最新版本", env!("CARGO_PKG_VERSION")),
+                    "檢查更新",
+                    false,
+                    false,
+                    false,
+                ),
+                UpdateState::Available(info) => {
+                    let action = if info.can_install() {
+                        "立即更新"
+                    } else {
+                        "前往下載"
+                    };
+                    (
+                        format!("有新版本 v{}（目前 v{}）", info.version, env!("CARGO_PKG_VERSION")),
+                        action,
+                        false,
+                        true,
+                        true,
+                    )
+                }
+                UpdateState::Installing { version } => (
+                    format!("正在下載並套用 v{version}，完成後會自動重啟…"),
+                    "更新中…",
+                    true,
+                    true,
+                    true,
+                ),
+                UpdateState::Error { message, available } => {
+                    if let Some(info) = available {
+                        let action = if info.can_install() {
+                            "重試更新"
+                        } else {
+                            "前往下載"
+                        };
+                        (format!("更新失敗：{message}"), action, false, true, true)
+                    } else {
+                        (format!("檢查失敗：{message}"), "重新檢查", false, false, false)
+                    }
+                }
+            };
+            w.set_update_status(status.into());
+            w.set_update_action(action.into());
+            w.set_update_busy(busy);
+            w.set_update_has_new(has_new);
+            w.set_update_has_release(has_release);
+        }
+    }
+
+    /// 點擊「檢查更新／立即更新／前往下載／重試」
+    fn trigger_update_action(&self) {
+        let state = self.update_state.borrow().clone();
+        match state {
+            UpdateState::Idle | UpdateState::UpToDate | UpdateState::Error { available: None, .. } => {
+                self.updater.check_now();
+            }
+            UpdateState::Available(info)
+            | UpdateState::Error {
+                available: Some(info), ..
+            } => {
+                if info.can_install() {
+                    self.update_dismissed.set(false);
+                    self.updater.install();
+                } else {
+                    platform::open_url(&info.html_url);
+                }
+            }
+            UpdateState::Checking | UpdateState::Installing { .. } => {}
+        }
+    }
+
+    fn open_release_page(&self) {
+        let url = match &*self.update_state.borrow() {
+            UpdateState::Available(info)
+            | UpdateState::Error {
+                available: Some(info), ..
+            } => info.html_url.clone(),
+            _ => updater::RELEASES_PAGE_URL.to_string(),
+        };
+        platform::open_url(&url);
     }
 
     /// 額度跨過 80%／95% 時發通知（設定中可關閉）
@@ -361,6 +500,7 @@ impl App {
         });
         w.set_autostart(platform::autostart::is_enabled());
         w.set_notifications(cfg.notifications);
+        self.render_update();
     }
 
     fn open_settings(&self, page: Option<i32>) {
@@ -416,6 +556,8 @@ impl App {
                             app.save_config();
                         })();
                     });
+                    w.on_update_action_clicked(with_app(|app| app.trigger_update_action()));
+                    w.on_open_release_page(with_app(|app| app.open_release_page()));
                     *self.settings.borrow_mut() = Some(w);
                 }
                 Err(e) => {
@@ -538,6 +680,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
     log!("AIBar {} 啟動", env!("CARGO_PKG_VERSION"));
+    platform::update::cleanup_after_update();
     platform::toast::init();
     platform::autostart::refresh();
 
@@ -572,6 +715,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     });
 
+    let updater = updater::spawn(
+        |state| {
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(app) = APP.with(|a| a.borrow().upgrade()) {
+                    app.set_update_state(state);
+                }
+            });
+        },
+        || {
+            let _ = slint::invoke_from_event_loop(|| {
+                let _ = slint::quit_event_loop();
+            });
+        },
+    );
+
     let window = MainWindowHost::new(
         cfg.window,
         with_app(|app| app.scheduler.refresh_now()),
@@ -593,6 +751,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         statuses: RefCell::default(),
         notifier: RefCell::new(notify::Notifier::load()),
         settings_rows: RefCell::default(),
+        updater,
+        update_state: RefCell::new(UpdateState::Idle),
+        update_dismissed: Cell::new(false),
     });
     APP.with(|a| *a.borrow_mut() = Rc::downgrade(&app));
 
@@ -603,6 +764,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     ui.on_open_url(|url| platform::open_url(&url));
     ui.on_open_settings(with_app(|app| app.open_settings(None)));
+    ui.on_update_clicked(with_app(|app| app.trigger_update_action()));
+    ui.on_update_dismissed(with_app(|app| {
+        app.update_dismissed.set(true);
+        app.render_update();
+    }));
     ui.set_columns(app.config.borrow().overview_layout == OverviewLayout::Columns);
     ui.on_columns_toggled(|on| {
         with_app(move |app| {

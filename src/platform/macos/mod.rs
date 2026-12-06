@@ -12,6 +12,7 @@ mod status_icon;
 mod system;
 pub mod toast;
 mod tray;
+pub mod update;
 
 pub use main_window::{MainWindowHost, after_show};
 pub use paths::{AGY_EXE, agy_dirs, antigravity_dir, app_dir, home_dir, no_browser};

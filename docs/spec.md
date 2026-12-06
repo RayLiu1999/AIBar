@@ -510,7 +510,7 @@ cargo build --release
 | 開機自啟 | `SMAppService.mainAppService`，以系統的登入項目狀態為準；啟動時不重新註冊 |
 | 通知 | `UNUserNotificationCenter`，第一次需要時才請求授權 |
 | Antigravity | 只支援 agy CLI（`~/.local/bin`、`/opt/homebrew/bin`、`/usr/local/bin`、PATH）；App 的本機探測尚未支援。行程樹以 process group 終止；`BROWSER` 指向 `/usr/bin/true` |
-| 打包 | `just bundle-macos` 產生 `dist/AIBar.app`，簽章身分由 `AIBAR_SIGN_IDENTITY` 指定，未設定時為 ad-hoc。目前不發布附件 |
+| 打包 | `just bundle-macos` 產生 `dist/AIBar.app`，簽章身分由 `AIBAR_SIGN_IDENTITY` 指定，未設定時為 ad-hoc；Release workflow 亦會發布 ad-hoc 簽章的 `macos-arm64.zip` 供下載與程式內一鍵更新 |
 
 開機自啟與通知只在 `.app` 內執行時可用。
 

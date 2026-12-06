@@ -1,5 +1,5 @@
-# 推送 v* 標籤（例如 v0.1.0）時：建置正式版並發布 GitHub Release
-# 附件：單一 exe、含 README／LICENSE 的 zip、SHA256 檢查碼
+# 推送 v* 標籤（例如 v0.2.0）時：建置 Windows 與 macOS 正式版並發布 GitHub Release
+# 附件：Windows 單一 exe 與 zip、macOS Apple Silicon .app zip、統一的 SHA256SUMS.txt
 name: Release
 
 on:
@@ -10,8 +10,8 @@ permissions:
   contents: write
 
 jobs:
-  release:
-    name: 建置並發布
+  build-windows:
+    name: 建置 Windows (x64)
     runs-on: windows-latest
     env:
       TAG: ${{ github.ref_name }}
@@ -36,7 +36,7 @@ jobs:
       - name: 建置正式版
         run: cargo build --release --locked
 
-      - name: 打包
+      - name: 打包 Windows 附件
         shell: pwsh
         run: |
           $base = "AIBar-$env:TAG-windows-x64"
@@ -44,25 +44,93 @@ jobs:
           Copy-Item target/release/aibar.exe "dist/$base.exe"
           Copy-Item target/release/aibar.exe, README.md, README.en.md, LICENSE "staging/$base/"
           Compress-Archive -Path "staging/$base" -DestinationPath "dist/$base.zip"
-          Get-ChildItem dist -File | ForEach-Object {
-            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
-          } | Set-Content -Encoding ascii dist/SHA256SUMS.txt
-          Get-Content dist/SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-dist
+          path: |
+            dist/*.exe
+            dist/*.zip
+
+  build-macos:
+    name: 建置 macOS (Apple Silicon)
+    runs-on: macos-latest
+    env:
+      TAG: ${{ github.ref_name }}
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: 確認標籤與 Cargo.toml 版本一致
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          if [ "v${version}" != "${TAG}" ]; then
+            echo "標籤 ${TAG} 與 Cargo.toml 的版本 ${version} 不一致" >&2
+            exit 1
+          fi
+
+      - name: 測試
+        run: cargo test --locked
+
+      - name: 建置並打包 macOS App
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          cargo build --release --locked
+          app="dist/AIBar.app"
+          rm -rf "$app"
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+          cp target/release/aibar "$app/Contents/MacOS/aibar"
+          sed "s/@VERSION@/$version/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
+          cargo run --quiet --locked --example make_icns -- "$app/Contents/Resources/AIBar.icns"
+          plutil -lint -s "$app/Contents/Info.plist"
+          codesign --force --options runtime --sign - "$app"
+          codesign --verify --strict "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "dist/AIBar-${TAG}-macos-arm64.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-dist
+          path: dist/*-macos-arm64.zip
+
+  release:
+    name: 發布 GitHub Release
+    needs: [build-windows, build-macos]
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: 產生 SHA256SUMS.txt
+        run: |
+          (cd dist && sha256sum AIBar-* | sort -k2 > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
 
       - name: 發布說明
-        shell: pwsh
         run: |
-          @"
+          cat <<EOF > dist/notes.md
           ## 下載
 
-          - **AIBar-$env:TAG-windows-x64.exe**：單一執行檔，下載後即可執行（Windows 10／11 x64）
-          - **AIBar-$env:TAG-windows-x64.zip**：同一個 exe，附 README 與 LICENSE
-          - **SHA256SUMS.txt**：檢查碼
+          ### Windows (10 / 11 x64)
+          - **AIBar-${TAG}-windows-x64.exe**：單一執行檔，下載後即可執行
+          - **AIBar-${TAG}-windows-x64.zip**：同一個 exe，附 README 與 LICENSE
 
-          第一次執行時 Windows SmartScreen 可能顯示「Windows 已保護您的電腦」（exe 沒有程式碼簽章），
-          按「其他資訊」→「仍要執行」即可。建議放在固定位置（例如 ``%LOCALAPPDATA%\Programs\AIBar\``）再執行，
-          開機自啟會記住 exe 的路徑。
-          "@ | Set-Content -Encoding utf8 dist/notes.md
+          第一次執行時 Windows SmartScreen 可能顯示「Windows 已保護您的電腦」（exe 沒有程式碼簽章），按「其他資訊」→「仍要執行」即可。建議放在固定位置（例如 \`%LOCALAPPDATA%\\Programs\\AIBar\\\`）再執行，開機自啟會記住 exe 的路徑。
+
+          ### macOS (13+ Apple Silicon)
+          - **AIBar-${TAG}-macos-arm64.zip**：解壓後將 \`AIBar.app\` 放入 \`~/Applications\` 或 \`/Applications\`（ad-hoc 簽章）
+
+          ### 驗證與更新
+          - **SHA256SUMS.txt**：所有檔案的 SHA256 檢查碼
+          - 已安裝的 AIBar 會自動檢查新版本，點一下「立即更新」即可驗證 SHA256 並自動替換重啟。
+          EOF
 
       - uses: softprops/action-gh-release@v2
         with:

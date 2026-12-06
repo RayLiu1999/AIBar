@@ -234,11 +234,18 @@ export component SettingsWindow inherits Window {
     in property <int> display-index;
     in property <[ProviderSetting]> providers;
     in property <string> version;
+    in property <string> update-status;
+    in property <string> update-action;
+    in property <bool> update-busy;
+    in property <bool> update-has-new;
+    in property <bool> update-has-release;
 
     callback autostart-toggled(bool);
     callback display-changed(int);
     callback provider-toggled(string, bool);
     callback provider-moved(string, int);
+    callback update-action-clicked();
+    callback open-release-page();
     // 儲存憑證組：Provider、組（空字串為新增）、名稱、API key（空字串為不變更）
     callback group-saved(string, string, string, string);
     callback group-toggled(string, bool);
@@ -297,6 +304,7 @@ export component SettingsWindow inherits Window {
             }
             NavItem {
                 text: "關於";
+                badge: root.update-has-new ? "新" : "";
                 selected: root.page == 3;
                 clicked => {
                     root.page = 3;
@@ -585,6 +593,31 @@ export component SettingsWindow inherits Window {
                         font-size: 12px;
                         color: SettingsTheme.subtext;
                         wrap: word-wrap;
+                    }
+                    Rectangle {
+                        height: 4px;
+                    }
+                    SettingRow {
+                        title: "應用程式更新";
+                        description: root.update-status != "" ? root.update-status : "自動檢查 GitHub Releases 是否有新版本，並驗證 SHA256 後套用";
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: end;
+                            if root.update-has-release: Button {
+                                text: "版本說明";
+                                clicked => {
+                                    root.open-release-page();
+                                }
+                            }
+                            Button {
+                                text: root.update-action != "" ? root.update-action : "檢查更新";
+                                primary: root.update-has-new;
+                                enabled: !root.update-busy;
+                                clicked => {
+                                    root.update-action-clicked();
+                                }
+                            }
+                        }
                     }
                     Rectangle {
                         height: 8px;
