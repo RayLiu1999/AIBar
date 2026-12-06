@@ -1,6 +1,6 @@
 [package]
 name = "aibar"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 description = "Windows 系統匣與 macOS 選單列的 AI 訂閱用量小工具"
 license = "MIT"
