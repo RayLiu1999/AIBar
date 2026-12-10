@@ -1,61 +1,108 @@
+<div align="center">
+
+<img src="docs/assets/icon.svg" width="96" height="96" alt="AIBar Icon" />
+
 # AIBar
 
-[繁體中文](README.md) | **English**
+**An AI subscription usage dashboard for the Windows system tray and macOS menu bar**
 
-[![CI](https://github.com/RayLiu1999/AIBar/actions/workflows/ci.yml/badge.svg)](https://github.com/RayLiu1999/AIBar/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/RayLiu1999/AIBar)](https://github.com/RayLiu1999/AIBar/releases/latest)
+Check how much of your Claude, Codex, Antigravity and other quotas is left, when they reset, and whether your current pace will last — without opening a browser or a CLI.
 
-A Windows system-tray and macOS menu-bar widget for AI subscription usage. See how much of your Claude, Codex and other quotas is left, and when they reset, without opening a website or a CLI.
+<p>
+  <a href="README.md">繁體中文</a> · <strong>English</strong>
+</p>
 
-- The tray icon shows the remaining percentage; its border color tells you which service it is
-- A tabbed main window lists every usage window with progress bars, reset countdowns, and whether your current pace lasts until the reset
-- No passwords: it reuses the credentials your CLIs already have, read-only
-- A single exe (about 8 MB), no runtime to install; about 30 MB of memory while hidden and 0 idle CPU
+<p>
+  <a href="https://github.com/RayLiu1999/AIBar/actions/workflows/ci.yml"><img src="https://github.com/RayLiu1999/AIBar/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/RayLiu1999/AIBar/releases/latest"><img src="https://img.shields.io/github/v/release/RayLiu1999/AIBar?color=4CB5C1" alt="Latest Release" /></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-26303B" alt="Platform: Windows & macOS" />
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/RayLiu1999/AIBar?color=7BC88A" alt="MIT License" /></a>
+</p>
 
-Inspired by [CodexBar](https://github.com/steipete/CodexBar) for macOS, deliberately smaller in scope. The sections below describe the Windows version; see [macOS](#macos) for the differences.
+<p>
+  <a href="#highlights">Highlights</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#supported-services">Supported Services</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#data-and-privacy">Privacy</a>
+</p>
 
-## Supported services
+<br />
+
+<img src="docs/assets/overview.png" width="820" alt="AIBar side-by-side overview in dark mode" />
+
+</div>
+
+---
+
+## Highlights
+
+- **At-a-glance tray indicator**: Shows the remaining percentage of your focused service right in the tray or menu bar, with a service-colored border. Turns yellow below 30% and red below 10%; hover for a summary of every service.
+- **Pace marker & runout forecast**: Every progress bar marks where your usage should be by elapsed time, telling you whether you are on track ("18% under pace · lasts until reset") or when you will run out.
+- **Zero-password, read-only credentials**: Reuses credentials already signed in via your local CLIs, read-only and never refreshing tokens behind your back. OpenRouter API keys are encrypted with Windows DPAPI or stored in the macOS Keychain.
+- **Tiny native footprint**: Built with Rust + Slint. Single ~8 MB executable on Windows with no runtime to install, ~30 MB of memory while hidden, and 0% idle CPU.
+- **Adaptive layout & native polish**: Switch between compact list and side-by-side multi-column overview, automatic system dark/light theme, 80% & 95% threshold notifications, and SHA256-verified one-click in-app updates.
+
+> Inspired by [CodexBar](https://github.com/steipete/CodexBar) for macOS, deliberately focused in scope with native Windows and macOS support. UI text is currently in Traditional Chinese.
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/detail.png" alt="Single provider detail view" />
+      <br />
+      <sub><strong>Provider Detail</strong>: absolute reset times, banked resets breakdown, credential source, and quick link to the official usage page</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/overview-light.png" alt="Light theme list mode" />
+      <br />
+      <sub><strong>Light Theme & List Mode</strong>: automatically follows your system appearance with a compact vertical layout</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="docs/assets/settings.png" width="660" alt="Settings and provider management" />
+      <br />
+      <sub><strong>Settings & Provider Management</strong>: reorder or toggle providers, manage multiple named OpenRouter API keys, notifications, and updates</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Supported Services
 
 | Service | Quotas shown | Data source |
 | --- | --- | --- |
-| Claude (subscription) | 5-hour, weekly (including per-model), banked resets and their expiry | Claude Code credentials `~/.claude/.credentials.json` (Keychain on macOS) |
-| Codex (subscription) | 5-hour, weekly, banked resets and their expiry | Codex CLI credentials `~/.codex/auth.json` |
-| Antigravity | 5-hour and weekly per model group | The running Antigravity app (local language server, no internet access); the signed-in `agy` CLI when the app is closed |
-| Command Code | 5-hour, weekly, monthly, and spend this period | Command Code CLI credentials `~/.commandcode/auth.json` |
-| OpenRouter | Spend and spending limit per key, account credit balance; multiple named keys supported | API keys pasted in Settings (encrypted with DPAPI on Windows, stored in the Keychain on macOS) |
+| **Claude** (subscription) | 5-hour, weekly (including per-model), banked resets and their expiry | Claude Code credentials `~/.claude/.credentials.json` (Keychain on macOS) |
+| **Codex** (subscription) | 5-hour, weekly, banked resets and their expiry | Codex CLI credentials `~/.codex/auth.json` |
+| **Antigravity** | 5-hour and weekly per model group | Running Antigravity app (local language server, no internet access); signed-in `agy` CLI when the app is closed |
+| **Command Code** | 5-hour, weekly, monthly, and spend this period | Command Code CLI credentials `~/.commandcode/auth.json` |
+| **OpenRouter** | Spend and spending limit per key, account credit balance; multiple named keys | API keys pasted in Settings (encrypted with DPAPI on Windows, Keychain on macOS) |
 
-Any service whose CLI you have logged in to is enabled automatically on first launch. When a token expires, AIBar does **not** refresh it itself (that could log your CLI out); it asks you to run the CLI once in a terminal.
+> Any service whose CLI you have logged in to is enabled automatically on first launch. When a token expires, AIBar does **not** refresh it itself (which could log your CLI out); it simply prompts you to run the CLI once in a terminal.
 
-## Usage
-
-- **Tray icon**: the number is the remaining percentage of the tightest quota of the *focused service*. On the Overview tab the focused service is the first one in your order; switching to a service's tab makes the tray follow it. Below 30% the tile turns yellow, below 10% red; stale data turns it gray; an error adds a yellow dot. Hover for a summary of every service.
-- **Left click**: show or hide the main window. It can be moved and resized and remembers its position; X or Esc only hides it to the tray.
-- **Overview layout**: the switch at the top right of the Overview picks *list* (top to bottom) or *side by side* (the window widens so every service is visible at once).
-- **Right click**: Refresh now, Settings, About, Quit.
-- **Pace marker**: the white tick on a progress bar marks how much should be left at this point in the window. The line below says, for example, "32% under pace · lasts until reset" or "runs out in about 1 day 4 hours".
-- **Settings**: start with Windows, show remaining or used, enable and order services, OpenRouter API key, quota notifications.
-- **Notifications**: a Windows notification when any quota passes 80% and 95% used, once each until it resets.
-- **Auto-update**: checks GitHub Releases on startup and daily in the background. When a new version is available, a banner appears at the top of the main window (you can also check manually in Settings → About); clicking Update verifies SHA256 and restarts into the new version.
-
-Refresh rate: every 10 minutes in the background; opening the window refreshes data older than 5 minutes, and you can refresh manually. Claude's usage endpoint is rate-limited per account (CodexBar on a Mac or Claude Code's `/usage` count too), so it should not be polled more often.
-
-> The UI text is currently in Traditional Chinese.
+---
 
 ## Installation
 
-### Download (recommended)
+### Windows (Windows 10 / 11 x64)
 
-1. Download `AIBar-<version>-windows-x64.exe` (or the zip with README and LICENSE) from [Releases](https://github.com/RayLiu1999/AIBar/releases/latest).
-2. Put it somewhere permanent, for example `%LOCALAPPDATA%\Programs\AIBar\`, and run it. No runtime to install (Windows 10/11 x64).
-3. On first launch Windows SmartScreen may say "Windows protected your PC" because the exe is not code-signed; click "More info" → "Run anyway".
-4. Turn on "Start with Windows" in Settings to keep it running. Autostart remembers the exe path, so don't move it afterwards; future updates can be installed directly from the in-app Update button (or by quitting from the tray menu and overwriting the same file).
+1. Download `AIBar-<version>-windows-x64.exe` (or the zip with README and LICENSE) from [GitHub Releases](https://github.com/RayLiu1999/AIBar/releases/latest). Verify downloads with the attached `SHA256SUMS.txt`.
+2. Move it to a permanent folder (e.g. `%LOCALAPPDATA%\Programs\AIBar\`) and run it. No runtime required.
+3. On first launch, Windows SmartScreen may show "Windows protected your PC" because the binary is unsigned; click **More info → Run anyway**.
+4. Enable **Start with Windows** in Settings to keep it running. Future updates can be installed directly from the in-app **Update** button.
 
-You can verify downloads with the `SHA256SUMS.txt` attached to each release.
+> Tip: The tray icon may start hidden under the taskbar `^` overflow; drag it onto the taskbar to keep it always visible.
 
-### Build from source
+<details>
+<summary>Build from source (Windows)</summary>
 
 1. Install [Rust](https://rustup.rs/) (stable, target `x86_64-pc-windows-msvc`).
-2. Install Visual Studio Build Tools (or Visual Studio) with "Desktop development with C++", which includes the Windows SDK.
+2. Install Visual Studio Build Tools (or Visual Studio) with **Desktop development with C++** (includes the Windows SDK).
 3. Build:
 
    ```powershell
@@ -64,20 +111,24 @@ You can verify downloads with the `SHA256SUMS.txt` attached to each release.
    cargo build --release
    ```
 
-4. `target\release\aibar.exe` is the result; continue with steps 2–4 of "Download" above.
+4. The built binary is at `target\release\aibar.exe`; continue with steps 2–4 above.
 
-> The tray icon may start hidden under the "^" overflow; drag it onto the taskbar to keep it visible.
+</details>
 
-## macOS
+### macOS (macOS 13+, Apple Silicon)
 
-Requires macOS 13 or later on Apple Silicon. Download `AIBar-<version>-macos-arm64.zip` from [Releases](https://github.com/RayLiu1999/AIBar/releases/latest) (ad-hoc signed; unzip and move `AIBar.app` to `~/Applications` or `/Applications`), or build from source. Running from `AIBar.app` also supports one-click in-app updates.
+1. Download `AIBar-<version>-macos-arm64.zip` (ad-hoc signed) from [GitHub Releases](https://github.com/RayLiu1999/AIBar/releases/latest).
+2. Unzip and move `AIBar.app` to `~/Applications` or `/Applications`. Running from `AIBar.app` enables start at login, notifications, and one-click in-app updates.
 
-- The menu bar shows the remaining percentage next to the icon. Click it to open the panel; click elsewhere, press Esc or click the icon again to close it. Refresh, Settings and Quit are at the top right of the panel.
-- Claude's credentials live in the Keychain and are read, never modified, through the system `security` tool. If macOS asks for permission and you deny it, AIBar won't ask again by itself; use Refresh now to retry.
-- Antigravity is supported through the `agy` CLI only.
-- Start at login and notifications work only when running from `AIBar.app`.
+**macOS details:**
+- The menu bar displays the remaining percentage next to the icon; click to open the borderless panel, and click outside, press `Esc`, or click the icon again to dismiss.
+- Claude's credentials are read (never modified) from Keychain via the system `security` tool. If you deny the Keychain prompt, AIBar will not nag again until you click **Refresh now**.
+- Antigravity is supported through the `agy` CLI.
 
-Building needs [Rust](https://rustup.rs/), the Xcode Command Line Tools and [just](https://just.systems/):
+<details>
+<summary>Build from source (macOS)</summary>
+
+Requires [Rust](https://rustup.rs/), Xcode Command Line Tools, and [just](https://just.systems/):
 
 ```sh
 git clone https://github.com/RayLiu1999/AIBar.git
@@ -85,45 +136,70 @@ cd AIBar
 just install-macos   # bundles and installs to ~/Applications
 ```
 
-If you have a signing identity, set `AIBAR_SIGN_IDENTITY` (for example `"Apple Development"`) so that macOS recognizes rebuilt versions as the same app; otherwise the app is signed ad hoc.
+If you have a signing identity, set `AIBAR_SIGN_IDENTITY` (e.g. `"Apple Development"`) so macOS recognizes rebuilt versions as the same app; otherwise the bundle is ad-hoc signed.
 
-## Data and privacy
+</details>
 
-- AIBar only **reads** CLI credentials and never modifies them; tokens are kept in memory only.
-- Everything it writes lives in `%APPDATA%\AiBar\` (on macOS `~/Library/Application Support/AIBar/`, with the OpenRouter API key in the Keychain instead of `secrets.bin`):
+---
 
-  | File | Contents |
-  | --- | --- |
-  | `config.json` | Enabled services and order, display mode, window position and other settings |
-  | `snapshots.json` | The last usage data fetched per service (no tokens or emails; accounts stored as a hash) |
-  | `secrets.bin` | The OpenRouter API key, encrypted with DPAPI so only the same Windows user can decrypt it |
-  | `notified.json` | Notifications already sent, to avoid repeats |
-  | `aibar.log` | Log (status codes and timings only, never tokens or response bodies), rotated at 1 MB |
+## Usage
 
-- Network requests go only to each service's official domain and GitHub Releases (for update checks); Antigravity is reached on `127.0.0.1` only. No analytics or telemetry.
+| Feature | Details |
+| --- | --- |
+| **Tray / Menu Bar Icon** | Shows the remaining percentage of the tightest quota for the *focused service* (first enabled service on Overview, or the selected provider tab). Below 30% turns yellow, below 10% turns red, stale data turns gray, and errors add a yellow dot. |
+| **Window Controls** | Left-click the tray icon to toggle the main window (movable and resizable with saved position; `X` or `Esc` hides back to tray). Right-click for Refresh now, Settings, About, and Quit. |
+| **Overview Layout** | Toggle between **List** (stacked vertically) and **Side by side** (widens the window to show all services at once) at the top right of the Overview tab. |
+| **Notifications** | Sends a system notification when any quota passes 80% and 95% used, once each until it resets. |
+| **Auto-Update** | Checks GitHub Releases on startup and daily in the background. When a new version is available, a banner appears at the top (or check manually under **Settings → About**); clicking **Update** verifies SHA256 and restarts into the new version. |
+
+> **Refresh rate**: Every 10 minutes in the background; opening the window refreshes data older than 5 minutes, plus manual refresh anytime. Because Claude's usage endpoint is rate-limited per account (including CodexBar or Claude Code's `/usage`), polling more frequently is discouraged.
+
+---
+
+## Data and Privacy
+
+- **Read-only credentials**: AIBar only reads existing CLI credentials and never modifies them; tokens stay in memory only.
+- **Zero telemetry**: No analytics or crash reporting. Network requests go solely to each provider's official domain and GitHub Releases (update checks); Antigravity communicates over `127.0.0.1` only.
+- **Local data directory**: `%APPDATA%\AiBar\` on Windows and `~/Library/Application Support/AIBar/` on macOS (OpenRouter API keys live in Keychain on macOS, with no `secrets.bin`).
+
+<details>
+<summary>Files written locally</summary>
+
+| File | Contents |
+| --- | --- |
+| `config.json` | Enabled services and order, display mode, window position, and other preferences |
+| `snapshots.json` | Last usage snapshot per service (no tokens or emails; accounts stored as a hash) |
+| `secrets.bin` | OpenRouter API keys encrypted with Windows DPAPI (readable only by the same Windows user) |
+| `notified.json` | Already-sent notifications to avoid duplicates |
+| `aibar.log` | Diagnostic log (status codes and timings only; never tokens or response bodies), rotated at 1 MB |
+
+</details>
+
+---
 
 ## Troubleshooting
 
 | Problem | What to do |
 | --- | --- |
-| Claude shows "rate limited" | The endpoint is limited per account; AIBar retries at the time shown. If CodexBar or a similar tool runs on another machine, lengthen its refresh interval |
-| "Token expired" | Run the matching CLI once in a terminal (`claude`, `codex`); the next refresh recovers |
-| Antigravity shows "not running" | Open the Antigravity app, or install and sign in to the `agy` CLI, and it updates automatically; this is not an error |
-| No notifications | Run `aibar.exe --notify-test` to send a test notification, and check that AIBar is allowed under Windows Settings → System → Notifications |
-| Numbers differ from the official page | Run `aibar.exe --probe claude` (or another service id) to print the endpoint's response structure with string values masked |
+| **Claude shows "rate limited"** | The endpoint is rate-limited per account; AIBar retries automatically at the shown time. If CodexBar or another tool runs elsewhere, increase its refresh interval |
+| **"Token expired"** | Run the matching CLI once in a terminal (`claude`, `codex`); the next refresh recovers automatically |
+| **Antigravity shows "not running"** | Open the Antigravity app, or install and sign in to the `agy` CLI; this is informational, not an error |
+| **No notifications** | Run `aibar.exe --notify-test` to send a test notification and ensure AIBar is allowed in system notification settings |
+| **Numbers differ from the official page** | Run `aibar.exe --probe claude` (or another service ID) to inspect the endpoint response structure with string values masked |
+
+---
 
 ## Development
 
-- Stack: Rust + [Slint](https://slint.dev/) (UI and system tray), `ureq` (HTTP), the `windows` crate (Win32 and WinRT), `objc2` (AppKit). System APIs are confined to `src/platform/`.
-- Spec: [`docs/spec.md`](docs/spec.md); glossary: [`CONTEXT.md`](CONTEXT.md); architecture decisions: [`docs/adr/`](docs/adr/) (all in Traditional Chinese).
-- Tests: `cargo test`; CI (GitHub Actions) also runs `cargo fmt --check` and `cargo clippy -- -D warnings` on Windows and macOS (`just check` locally).
-- Releasing: bump `version` in `Cargo.toml`, commit, then push a matching tag (for example `git tag -a v0.2.0 -m "v0.2.0"` and `git push origin v0.2.0`); the Release workflow builds and attaches the exe, zip and checksums.
-- Each service's endpoint details live in `src/providers/<service>.rs`, so an endpoint change touches one file.
+- **Stack**: Rust + [Slint](https://slint.dev/) (UI & system tray), `ureq` (HTTP), `windows` crate (Win32 & WinRT), `objc2` (AppKit). Platform APIs live under `src/platform/`, and each provider's endpoint logic lives in `src/providers/<service>.rs`.
+- **Docs**: Spec [`docs/spec.md`](docs/spec.md) · Glossary [`CONTEXT.md`](CONTEXT.md) · Architecture Decisions [`docs/adr/`](docs/adr/) (in Traditional Chinese).
+- **Checks**: Run `just check` locally (`cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, and `cargo test --locked`).
+- **Releasing**: Bump `version` in `Cargo.toml`, commit, and push a matching tag (e.g. `git tag -a v0.2.0 -m "v0.2.0"` and `git push origin v0.2.0`); the Release workflow builds and attaches binaries, zips, and checksums.
 
-## Disclaimer
+---
 
-Except for OpenRouter, AIBar relies on **unofficial** usage endpoints that may change at any time or may not be supported by the providers. Use it for personal purposes at a low polling rate. This project is not affiliated with Anthropic, OpenAI, Google, Command Code or OpenRouter.
+## Disclaimer & License
 
-## License
+Except for OpenRouter, AIBar relies on **unofficial** usage endpoints that may change at any time or not be officially supported. Use it for personal purposes at a low polling rate. This project is not affiliated with Anthropic, OpenAI, Google, Command Code, or OpenRouter.
 
-Released under the [MIT License](LICENSE). The UI uses Slint under its Royalty-free license; the About page in Settings shows the Slint attribution it requires.
+Released under the [MIT License](LICENSE). The UI uses Slint under its Royalty-free license; the About page in Settings displays the required Slint attribution.
